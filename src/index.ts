@@ -37,7 +37,7 @@ export default function payloadOpenAPIConfig(options: PluginOptions = {}): Plugi
           handler: async (req) => {
             const cached = specCache.get()
             if (cached) return Response.json(cached)
-            const spec = await generateSpec(req.payload as Parameters<typeof generateSpec>[0], options)
+            const spec = await generateSpec(req.payload, options)
             specCache.set(spec)
             return Response.json(spec)
           },

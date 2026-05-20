@@ -9,7 +9,7 @@ import type {
   EndpointMap,
   GlobalEndpointMap,
 } from '../types.js'
-import { isPublic } from '../core/accessDetector.js'
+import { isPublic, type AccessFn } from '../core/accessDetector.js'
 import {
   ALL_AUTH_ENDPOINTS,
   ALL_CRUD_ENDPOINTS,
@@ -59,7 +59,7 @@ type CollectionSpec = Partial<Record<CollectionEndpointName, Partial<OpenAPIV3_1
 
 async function checkPublic(fn: unknown): Promise<boolean> {
   if (typeof fn !== 'function') return false
-  return isPublic(fn as (args: any) => unknown)
+  return isPublic(fn as AccessFn)
 }
 
 async function readPublicIfNecessary(
@@ -110,9 +110,24 @@ function buildAuthPaths(
     ['login', 'login', 'post', () => buildLoginOp(slug, pluralLabel, docRef, spec?.['login'])],
     ['logout', 'logout', 'post', () => buildLogoutOp(slug, pluralLabel, spec?.['logout'])],
     ['me', 'me', 'get', () => buildMeOp(slug, pluralLabel, docRef, spec?.['me'])],
-    ['refreshToken', 'refresh-token', 'post', () => buildRefreshTokenOp(slug, pluralLabel, docRef, spec?.['refreshToken'])],
-    ['forgotPassword', 'forgot-password', 'post', () => buildForgotPasswordOp(slug, pluralLabel, spec?.['forgotPassword'])],
-    ['resetPassword', 'reset-password', 'post', () => buildResetPasswordOp(slug, pluralLabel, docRef, spec?.['resetPassword'])],
+    [
+      'refreshToken',
+      'refresh-token',
+      'post',
+      () => buildRefreshTokenOp(slug, pluralLabel, docRef, spec?.['refreshToken']),
+    ],
+    [
+      'forgotPassword',
+      'forgot-password',
+      'post',
+      () => buildForgotPasswordOp(slug, pluralLabel, spec?.['forgotPassword']),
+    ],
+    [
+      'resetPassword',
+      'reset-password',
+      'post',
+      () => buildResetPasswordOp(slug, pluralLabel, docRef, spec?.['resetPassword']),
+    ],
   ]
   const result: Record<string, PathItem> = {}
   for (const [name, suffix, method, build] of entries) {
@@ -156,19 +171,48 @@ async function buildCrudPathItems(
     collItem.get = buildListOp(slug, pluralLabel, docRef, readPub, s['list'])
   }
   if (allowed.has('create')) {
-    collItem.post = buildCreateOp(slug, label, pluralLabel, docRef, createBodyRef, await checkPublic(access.create), s['create'])
+    collItem.post = buildCreateOp(
+      slug,
+      label,
+      pluralLabel,
+      docRef,
+      createBodyRef,
+      await checkPublic(access.create),
+      s['create'],
+    )
   }
   if (allowed.has('upload') && col.upload) {
-    collItem.post = buildUploadOp(slug, label, pluralLabel, docRef, await checkPublic(access.create), s['upload'])
+    collItem.post = buildUploadOp(
+      slug,
+      label,
+      pluralLabel,
+      docRef,
+      await checkPublic(access.create),
+      s['upload'],
+    )
   }
   if (allowed.has('findById')) {
     itemItem.get = buildFindByIdOp(slug, label, pluralLabel, docRef, readPub, s['findById'])
   }
   if (allowed.has('update')) {
-    itemItem.patch = buildUpdateOp(slug, label, pluralLabel, docRef, updateBodyRef, await checkPublic(access.update), s['update'])
+    itemItem.patch = buildUpdateOp(
+      slug,
+      label,
+      pluralLabel,
+      docRef,
+      updateBodyRef,
+      await checkPublic(access.update),
+      s['update'],
+    )
   }
   if (allowed.has('delete')) {
-    itemItem.delete = buildDeleteOp(slug, label, pluralLabel, await checkPublic(access.delete), s['delete'])
+    itemItem.delete = buildDeleteOp(
+      slug,
+      label,
+      pluralLabel,
+      await checkPublic(access.delete),
+      s['delete'],
+    )
   }
 
   return { collItem, itemItem }
@@ -197,13 +241,31 @@ async function buildCollectionEntry(
   const readPub = await readPublicIfNecessary(col, allowed)
   const s: CollectionSpec = openapiConfig.spec ?? {}
   const { collItem, itemItem } = await buildCrudPathItems(
-    col, allowed, slug, label, pluralLabel, docRef, createBodyRef, updateBodyRef, readPub, s,
+    col,
+    allowed,
+    slug,
+    label,
+    pluralLabel,
+    docRef,
+    createBodyRef,
+    updateBodyRef,
+    readPub,
+    s,
   )
 
-  const paths = assemblePaths(collItem, itemItem, openapiConfig.customEndpoints ?? [], apiBase, slug)
+  const paths = assemblePaths(
+    collItem,
+    itemItem,
+    openapiConfig.customEndpoints ?? [],
+    apiBase,
+    slug,
+  )
 
   if (col.auth) {
-    Object.assign(paths, buildAuthPaths(apiBase, slug, pluralLabel, docRef, allowed, openapiConfig.spec))
+    Object.assign(
+      paths,
+      buildAuthPaths(apiBase, slug, pluralLabel, docRef, allowed, openapiConfig.spec),
+    )
   }
 
   return { schemas, paths }
@@ -217,13 +279,13 @@ async function buildGlobalEntry(
   apiBase: string,
 ): Promise<{ schemas: Record<string, OpenAPIV3_1.SchemaObject>; paths: Record<string, PathItem> }> {
   const { documentOrNull, writeBody } = buildGlobalSchemas(g, config)
-  const label = resolveLabel(g.label as Parameters<typeof resolveLabel>[0], g.slug)
+  const label = resolveLabel(g.label, g.slug)
   const docRef = `${g.slug}GlobalDocument`
   const writeBodyRef = `${g.slug}GlobalWriteBody`
   const s = openapiConfig.spec ?? {}
 
   const schemas: Record<string, OpenAPIV3_1.SchemaObject> = {
-    [docRef]: documentOrNull as OpenAPIV3_1.SchemaObject,
+    [docRef]: documentOrNull,
     [writeBodyRef]: writeBody,
   }
 
@@ -269,7 +331,7 @@ export async function generateSpec(
     Object.assign(paths, result.paths)
   }
 
-  for (const g of config.globals as SanitizedGlobalConfig[]) {
+  for (const g of config.globals) {
     const openapiConfig = g.custom?.['__openapi'] as GlobalOpenAPIConfig | undefined
     if (!openapiConfig) continue
     const allowed: GlobalEndpointMap = openapiConfig.endpoints
@@ -292,6 +354,6 @@ export async function generateSpec(
     },
   }
 
-  const merged = options.spec ? deepMerge(baseDoc, options.spec as Partial<OpenAPIV3_1.Document>) : baseDoc
+  const merged = options.spec ? deepMerge(baseDoc, options.spec) : baseDoc
   return resolveRefs(merged) as OpenAPIV3_1.Document
 }

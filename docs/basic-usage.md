@@ -15,7 +15,9 @@ export default buildConfig({
       info: { title: 'My API', version: '1.0.0' },
     }),
   ],
-  collections: [/* ... */],
+  collections: [
+    /* ... */
+  ],
 })
 ```
 
@@ -66,11 +68,11 @@ payloadOpenAPISpec({
   },
   spec: {
     servers: [
-      { url: 'https://api.acme.com',      description: 'Production' },
-      { url: 'https://staging.acme.com',  description: 'Staging' },
+      { url: 'https://api.acme.com', description: 'Production' },
+      { url: 'https://staging.acme.com', description: 'Staging' },
     ],
     tags: [
-      { name: 'Posts',    description: 'Blog articles' },
+      { name: 'Posts', description: 'Blog articles' },
       { name: 'Products', description: 'Product catalogue' },
     ],
   },
@@ -102,16 +104,14 @@ Wrap your collection config with `withSpec()` before exporting it.
 import { withSpec } from 'payload-openapi-spec'
 import type { CollectionConfig } from 'payload'
 
-const Posts: CollectionConfig = withSpec(
-  {
-    slug: 'posts',
-    fields: [
-      { name: 'title', type: 'text', required: true },
-      { name: 'body',  type: 'richText' },
-      { name: 'publishedAt', type: 'date' },
-    ],
-  },
-)
+const Posts: CollectionConfig = withSpec({
+  slug: 'posts',
+  fields: [
+    { name: 'title', type: 'text', required: true },
+    { name: 'body', type: 'richText' },
+    { name: 'publishedAt', type: 'date' },
+  ],
+})
 
 export default Posts
 ```
@@ -129,7 +129,7 @@ import { withSpec, readOnly } from 'payload-openapi-spec'
 
 const Posts = withSpec(
   { slug: 'posts', fields: [] },
-  { endpoints: readOnly() },  // only list + findById
+  { endpoints: readOnly() }, // only list + findById
 )
 ```
 

@@ -12,20 +12,20 @@ If you don't pass `endpoints` at all, all available endpoints for the collection
 
 ## Endpoint names
 
-| Name | HTTP | Path |
-|---|---|---|
-| `list` | GET | `/api/{slug}` |
-| `findById` | GET | `/api/{slug}/{id}` |
-| `create` | POST | `/api/{slug}` |
-| `update` | PATCH | `/api/{slug}/{id}` |
-| `delete` | DELETE | `/api/{slug}/{id}` |
-| `upload` | POST | `/api/{slug}` (multipart) |
-| `login` | POST | `/api/{slug}/login` |
-| `logout` | POST | `/api/{slug}/logout` |
-| `me` | GET | `/api/{slug}/me` |
-| `refreshToken` | POST | `/api/{slug}/refresh-token` |
-| `forgotPassword` | POST | `/api/{slug}/forgot-password` |
-| `resetPassword` | POST | `/api/{slug}/reset-password` |
+| Name             | HTTP   | Path                          |
+| ---------------- | ------ | ----------------------------- |
+| `list`           | GET    | `/api/{slug}`                 |
+| `findById`       | GET    | `/api/{slug}/{id}`            |
+| `create`         | POST   | `/api/{slug}`                 |
+| `update`         | PATCH  | `/api/{slug}/{id}`            |
+| `delete`         | DELETE | `/api/{slug}/{id}`            |
+| `upload`         | POST   | `/api/{slug}` (multipart)     |
+| `login`          | POST   | `/api/{slug}/login`           |
+| `logout`         | POST   | `/api/{slug}/logout`          |
+| `me`             | GET    | `/api/{slug}/me`              |
+| `refreshToken`   | POST   | `/api/{slug}/refresh-token`   |
+| `forgotPassword` | POST   | `/api/{slug}/forgot-password` |
+| `resetPassword`  | POST   | `/api/{slug}/reset-password`  |
 
 Auth endpoints (`login` … `resetPassword`) are only available on collections with `auth: true`. The `upload` endpoint is only available on collections with `upload: true`.
 
@@ -38,10 +38,7 @@ Exposes only the two read operations: `list` and `findById`.
 ```ts
 import { withSpec, readOnly } from 'payload-openapi-spec'
 
-const Products = withSpec(
-  { slug: 'products', fields: [] },
-  { endpoints: readOnly() },
-)
+const Products = withSpec({ slug: 'products', fields: [] }, { endpoints: readOnly() })
 ```
 
 Good for reference data or catalogue-style collections that consumers should only read.
@@ -59,8 +56,8 @@ const Articles = withSpec(
   {
     slug: 'articles',
     access: {
-      read: () => true,    // public — will be included
-      create: ({ req }) => !!req.user,  // auth required — excluded
+      read: () => true, // public — will be included
+      create: ({ req }) => !!req.user, // auth required — excluded
       update: ({ req }) => !!req.user,
       delete: ({ req }) => !!req.user,
     },
@@ -100,10 +97,7 @@ Starts from all available endpoints for the collection and removes the ones you 
 import { withSpec, excludingEndpoints } from 'payload-openapi-spec'
 
 // Everything except delete
-const Posts = withSpec(
-  { slug: 'posts', fields: [] },
-  { endpoints: excludingEndpoints('delete') },
-)
+const Posts = withSpec({ slug: 'posts', fields: [] }, { endpoints: excludingEndpoints('delete') })
 
 // Remove write operations from an auth collection's public spec
 const Users = withSpec(

@@ -14,6 +14,7 @@ A PayloadCMS v3 plugin that generates an OpenAPI 3.1 spec from your Payload conf
 Use **Vitest** for all tests. Prefer unit tests for pure modules (filter helpers, access detector, schema builder, cache). Use a real in-memory Payload instance for spec generator integration tests — do not mock Payload internals.
 
 Run tests:
+
 ```
 pnpm test
 ```

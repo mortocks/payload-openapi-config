@@ -1,5 +1,5 @@
 import type { CollectionEndpointName, EndpointFilter, HttpMethod } from './types.js'
-import { isPublic } from './core/accessDetector.js'
+import { isPublic, type AccessFn } from './core/accessDetector.js'
 import { ALL_CRUD_ENDPOINTS, ALL_AUTH_ENDPOINTS } from './spec/operations.js'
 
 const ENDPOINT_METHOD: Partial<Record<CollectionEndpointName, HttpMethod>> = {
@@ -22,11 +22,13 @@ export function readOnly(): EndpointFilter {
 export function publicOnly(): EndpointFilter {
   return async ({ collection }) => {
     // list and findById share the same access function — check it once
-    const readPub = collection.access?.read ? await isPublic(collection.access.read) : false
+    const readPub = collection.access?.read
+      ? await isPublic(collection.access.read as AccessFn)
+      : false
     const writeChecks = await Promise.all(
       (['create', 'update', 'delete'] as const).map(async (name) => {
         const fn = collection.access?.[name]
-        return [name, fn ? await isPublic(fn) : false] as const
+        return [name, fn ? await isPublic(fn as AccessFn) : false] as const
       }),
     )
     const result = new Set<CollectionEndpointName>()

@@ -59,6 +59,7 @@ Identical pattern to `withSpec()` but for `GlobalConfig`. Exposes only valid glo
 
 **Endpoint filter helpers**
 A set of pure, exported functions that return an `EndpointFilter` value:
+
 - `readOnly()` — includes only GET-method operations
 - `publicOnly()` — includes only operations whose Payload access function returns `true` without a user (using the access proxy pattern)
 - `endpoints(...names)` — explicit named allowlist
@@ -75,6 +76,7 @@ An internal module that wraps Payload's `entityToJSONSchema` utility to produce 
 
 **Spec generator**
 The core orchestration module. At spec generation time it:
+
 1. Reads `req.payload.collections` and `req.payload.globals`
 2. Filters to only those with `custom.__openapi` set
 3. Runs endpoint filters (which may be async due to `publicOnly()`)

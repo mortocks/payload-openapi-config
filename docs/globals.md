@@ -2,9 +2,9 @@
 
 Payload globals map to a pair of endpoints in the spec:
 
-| Name | HTTP | Path |
-|---|---|---|
-| `find` | GET | `/api/globals/{slug}` |
+| Name     | HTTP | Path                  |
+| -------- | ---- | --------------------- |
+| `find`   | GET  | `/api/globals/{slug}` |
 | `update` | POST | `/api/globals/{slug}` |
 
 Both are included by default when you wrap a global with `withGlobalSpec`.
@@ -21,8 +21,8 @@ import type { GlobalConfig } from 'payload'
 const SiteSettings: GlobalConfig = withGlobalSpec({
   slug: 'site-settings',
   fields: [
-    { name: 'siteName',    type: 'text' },
-    { name: 'logoUrl',     type: 'text' },
+    { name: 'siteName', type: 'text' },
+    { name: 'logoUrl', type: 'text' },
     { name: 'maintenanceMode', type: 'checkbox' },
   ],
 })
@@ -67,7 +67,7 @@ const SiteSettings = withGlobalSpec(
         summary: 'Get current site settings',
         description: 'Returns the singleton site configuration object.',
         tags: ['Configuration'],
-        security: [],  // mark as public in the spec
+        security: [], // mark as public in the spec
       },
       update: {
         summary: 'Update site settings',

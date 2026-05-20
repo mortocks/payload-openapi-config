@@ -159,10 +159,7 @@ describe('buildCollectionSchemas — document schema', () => {
   })
 
   it('filters hidden fields from document schema', () => {
-    const col = makeCollection('posts', [
-      textField('title'),
-      hiddenField('_secret'),
-    ])
+    const col = makeCollection('posts', [textField('title'), hiddenField('_secret')])
     const { document } = buildCollectionSchemas(col, makeConfig())
     expect((document.properties ?? {})['_secret']).toBeUndefined()
     expect((document.properties ?? {})['title']).toBeDefined()
@@ -193,19 +190,13 @@ describe('buildCollectionSchemas — POST body', () => {
   })
 
   it('excludes hidden fields from POST body', () => {
-    const col = makeCollection('posts', [
-      textField('title'),
-      hiddenField('_internal'),
-    ])
+    const col = makeCollection('posts', [textField('title'), hiddenField('_internal')])
     const { postBody } = buildCollectionSchemas(col, makeConfig())
     expect((postBody.properties ?? {})['_internal']).toBeUndefined()
   })
 
   it('simplifies single relationship to ID string in POST body', () => {
-    const col = makeCollection('posts', [
-      textField('title'),
-      relationshipField('author', 'users'),
-    ])
+    const col = makeCollection('posts', [textField('title'), relationshipField('author', 'users')])
     const { postBody } = buildCollectionSchemas(col, makeConfig())
     const authorProp = (postBody.properties ?? {})['author']
     expect(authorProp).toMatchObject({ type: 'string' })
@@ -225,19 +216,13 @@ describe('buildCollectionSchemas — POST body', () => {
 
 describe('buildCollectionSchemas — PATCH body', () => {
   it('has no required fields in PATCH body', () => {
-    const col = makeCollection('posts', [
-      textField('title', true),
-      textField('body', true),
-    ])
+    const col = makeCollection('posts', [textField('title', true), textField('body', true)])
     const { patchBody } = buildCollectionSchemas(col, makeConfig())
     expect(patchBody.required).toBeUndefined()
   })
 
   it('has same properties as POST body', () => {
-    const col = makeCollection('posts', [
-      textField('title'),
-      numberField('views'),
-    ])
+    const col = makeCollection('posts', [textField('title'), numberField('views')])
     const { postBody, patchBody } = buildCollectionSchemas(col, makeConfig())
     expect(Object.keys(patchBody.properties ?? {})).toEqual(Object.keys(postBody.properties ?? {}))
   })
@@ -306,10 +291,7 @@ describe('buildCollectionSchemas — query filter', () => {
 
 describe('buildGlobalSchemas', () => {
   it('generates document and write body schemas', () => {
-    const global = makeGlobal('settings', [
-      textField('siteName', true),
-      textField('tagline'),
-    ])
+    const global = makeGlobal('settings', [textField('siteName', true), textField('tagline')])
     const { document, writeBody, documentOrNull } = buildGlobalSchemas(global, makeConfig())
     expect(document.type).toBe('object')
     expect(writeBody.type).toBe('object')

@@ -69,7 +69,7 @@ withSpec(MediaCollection, {
               type: 'object',
               properties: {
                 file: { type: 'string', format: 'binary' },
-                alt:  { type: 'string', description: 'Alt text for the image' },
+                alt: { type: 'string', description: 'Alt text for the image' },
               },
               required: ['file'],
             },
@@ -147,12 +147,20 @@ customEndpoints: [
   {
     path: '/api/webhooks/stripe',
     method: 'POST',
-    operation: { operationId: 'stripe_webhook', summary: 'Stripe webhook', responses: { '200': { description: 'OK' } } },
+    operation: {
+      operationId: 'stripe_webhook',
+      summary: 'Stripe webhook',
+      responses: { '200': { description: 'OK' } },
+    },
   },
   {
     path: '/api/webhooks/stripe',
     method: 'GET',
-    operation: { operationId: 'stripe_webhook_test', summary: 'Test the webhook endpoint', responses: { '200': { description: 'OK' } } },
+    operation: {
+      operationId: 'stripe_webhook_test',
+      summary: 'Test the webhook endpoint',
+      responses: { '200': { description: 'OK' } },
+    },
   },
 ]
 ```
@@ -176,7 +184,7 @@ payloadOpenAPISpec({
               items: {
                 type: 'object',
                 properties: {
-                  field:   { type: 'string' },
+                  field: { type: 'string' },
                   message: { type: 'string' },
                 },
               },

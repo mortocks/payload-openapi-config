@@ -12,9 +12,7 @@ import payloadOpenAPIConfig from '../index.js'
 
 async function makePayload(config: Parameters<typeof buildConfig>[0]) {
   const sanitized = await buildConfig(config)
-  const collections = Object.fromEntries(
-    sanitized.collections.map((c) => [c.slug, { config: c }]),
-  )
+  const collections = Object.fromEntries(sanitized.collections.map((c) => [c.slug, { config: c }]))
   return { collections, config: sanitized } as any
 }
 
@@ -28,7 +26,7 @@ function makeConfig(overrides: Record<string, unknown> = {}) {
 
 function getPluginEndpoints(options?: Parameters<typeof payloadOpenAPIConfig>[0]): string[] {
   const plugin = payloadOpenAPIConfig(options)
-  const result = plugin(makeConfig({ collections: [], globals: [] }) as any)
+  const result = plugin(makeConfig({ collections: [], globals: [] }))
   return ((result as any).endpoints ?? []).map((e: any) => e.path)
 }
 
@@ -37,54 +35,59 @@ function getPluginEndpoints(options?: Parameters<typeof payloadOpenAPIConfig>[0]
 let payload: Awaited<ReturnType<typeof makePayload>>
 
 beforeAll(async () => {
-  payload = await makePayload(makeConfig({
-    collections: [
-      withSpec(
-        {
-          slug: 'posts',
-          fields: [{ name: 'title', type: 'text' }],
-          labels: { singular: 'Post', plural: 'Posts' },
-          access: {
-            read: () => true,         // public
-            create: () => true,       // public
-            update: (args: any) => !!args.req.user, // protected
-            delete: (args: any) => !!args.req.user, // protected
+  payload = await makePayload(
+    makeConfig({
+      collections: [
+        withSpec(
+          {
+            slug: 'posts',
+            fields: [{ name: 'title', type: 'text' }],
+            labels: { singular: 'Post', plural: 'Posts' },
+            access: {
+              read: () => true, // public
+              create: () => true, // public
+              update: (args: any) => !!args.req.user, // protected
+              delete: (args: any) => !!args.req.user, // protected
+            },
           },
-        },
-        { spec: { list: { summary: 'List all posts' } } },
-      ),
-      withSpec(
-        {
-          slug: 'products',
-          fields: [{ name: 'name', type: 'text' }, { name: 'price', type: 'number' }],
-          labels: { singular: 'Product', plural: 'Products' },
-        },
-        { endpoints: readOnly() },
-      ),
-      {
-        slug: 'internal',
-        fields: [{ name: 'data', type: 'text' }],
-      },
-    ],
-    globals: [
-      withGlobalSpec(
-        {
-          slug: 'settings',
-          label: 'Settings',
-          fields: [{ name: 'siteName', type: 'text' }],
-          access: {
-            read: () => true,
-            update: (args: any) => !!args.req.user,
+          { spec: { list: { summary: 'List all posts' } } },
+        ),
+        withSpec(
+          {
+            slug: 'products',
+            fields: [
+              { name: 'name', type: 'text' },
+              { name: 'price', type: 'number' },
+            ],
+            labels: { singular: 'Product', plural: 'Products' },
           },
+          { endpoints: readOnly() },
+        ),
+        {
+          slug: 'internal',
+          fields: [{ name: 'data', type: 'text' }],
         },
-        { spec: { find: { summary: 'Fetch site settings' } } },
-      ),
-      {
-        slug: 'private-global',
-        fields: [],
-      },
-    ],
-  }))
+      ],
+      globals: [
+        withGlobalSpec(
+          {
+            slug: 'settings',
+            label: 'Settings',
+            fields: [{ name: 'siteName', type: 'text' }],
+            access: {
+              read: () => true,
+              update: (args: any) => !!args.req.user,
+            },
+          },
+          { spec: { find: { summary: 'Fetch site settings' } } },
+        ),
+        {
+          slug: 'private-global',
+          fields: [],
+        },
+      ],
+    }),
+  )
 }, 30_000)
 
 // ── Opted-in vs opted-out ──────────────────────────────────────────────────
@@ -120,10 +123,10 @@ describe('endpoint filter', () => {
     const spec = await generateSpec(payload, {})
     const productCollPath = spec.paths?.['/api/products']
     const productItemPath = spec.paths?.['/api/products/{id}']
-    expect(productCollPath?.get).toBeDefined()      // list
-    expect(productCollPath?.post).toBeUndefined()   // create excluded
-    expect(productItemPath?.get).toBeDefined()      // findById
-    expect(productItemPath?.patch).toBeUndefined()  // update excluded
+    expect(productCollPath?.get).toBeDefined() // list
+    expect(productCollPath?.post).toBeUndefined() // create excluded
+    expect(productItemPath?.get).toBeDefined() // findById
+    expect(productItemPath?.patch).toBeUndefined() // update excluded
     expect(productItemPath?.delete).toBeUndefined() // delete excluded
   })
 
@@ -131,10 +134,10 @@ describe('endpoint filter', () => {
     const spec = await generateSpec(payload, {})
     const postsCollPath = spec.paths?.['/api/posts']
     const postsItemPath = spec.paths?.['/api/posts/{id}']
-    expect(postsCollPath?.get).toBeDefined()    // list
-    expect(postsCollPath?.post).toBeDefined()   // create
-    expect(postsItemPath?.get).toBeDefined()    // findById
-    expect(postsItemPath?.patch).toBeDefined()  // update
+    expect(postsCollPath?.get).toBeDefined() // list
+    expect(postsCollPath?.post).toBeDefined() // create
+    expect(postsItemPath?.get).toBeDefined() // findById
+    expect(postsItemPath?.patch).toBeDefined() // update
     expect(postsItemPath?.delete).toBeDefined() // delete
   })
 })
@@ -276,8 +279,8 @@ describe('$ref resolution', () => {
 
   it('component schemas use #/components/schemas/ refs', async () => {
     const spec = await generateSpec(payload, {})
-    const listSchema = spec.paths?.['/api/posts']?.get?.responses?.['200']
-      ?.content?.['application/json']?.schema
+    const listSchema =
+      spec.paths?.['/api/posts']?.get?.responses?.['200']?.content?.['application/json']?.schema
     const docsItems = listSchema?.properties?.docs?.items
     expect(docsItems?.$ref).toMatch(/^#\/components\/schemas\//)
   })
@@ -387,21 +390,23 @@ describe('plugin factory', () => {
 
 describe('async endpoint filter', () => {
   it('custom async filter excludes specified operations', async () => {
-    const filteredPayload = await makePayload(makeConfig({
-      collections: [
-        withSpec(
-          { slug: 'articles', fields: [{ name: 'body', type: 'text' }] },
-          { endpoints: endpointFilter('list') },
-        ),
-      ],
-      globals: [],
-    }))
+    const filteredPayload = await makePayload(
+      makeConfig({
+        collections: [
+          withSpec(
+            { slug: 'articles', fields: [{ name: 'body', type: 'text' }] },
+            { endpoints: endpointFilter('list') },
+          ),
+        ],
+        globals: [],
+      }),
+    )
     const spec = await generateSpec(filteredPayload, {})
     const collPath = spec.paths?.['/api/articles']
     const itemPath = spec.paths?.['/api/articles/{id}']
-    expect(collPath?.get).toBeDefined()    // list is included
+    expect(collPath?.get).toBeDefined() // list is included
     expect(collPath?.post).toBeUndefined() // create excluded
-    expect(itemPath).toBeUndefined()       // no item-path ops
+    expect(itemPath).toBeUndefined() // no item-path ops
   })
 })
 
@@ -410,21 +415,23 @@ describe('async endpoint filter', () => {
 let authPayload: Awaited<ReturnType<typeof makePayload>>
 
 beforeAll(async () => {
-  authPayload = await makePayload(makeConfig({
-    collections: [
-      withSpec({
-        slug: 'users',
-        auth: true,
-        fields: [{ name: 'name', type: 'text' }],
-        labels: { singular: 'User', plural: 'Users' },
-      }),
-      withSpec({
-        slug: 'comments',
-        fields: [{ name: 'body', type: 'text' }],
-      }),
-    ],
-    globals: [],
-  }))
+  authPayload = await makePayload(
+    makeConfig({
+      collections: [
+        withSpec({
+          slug: 'users',
+          auth: true,
+          fields: [{ name: 'name', type: 'text' }],
+          labels: { singular: 'User', plural: 'Users' },
+        }),
+        withSpec({
+          slug: 'comments',
+          fields: [{ name: 'body', type: 'text' }],
+        }),
+      ],
+      globals: [],
+    }),
+  )
 }, 30_000)
 
 describe('auth collection — default (no filter)', () => {
@@ -487,14 +494,16 @@ describe('auth collection — default (no filter)', () => {
   it('login response references the document schema', async () => {
     const spec = await generateSpec(authPayload, {})
     const loginOp = spec.paths?.['/api/users/login']?.post
-    const userRef = (loginOp?.responses?.['200'] as any)?.content?.['application/json']?.schema?.properties?.user?.$ref
+    const userRef = (loginOp?.responses?.['200'] as any)?.content?.['application/json']?.schema
+      ?.properties?.user?.$ref
     expect(userRef).toBe('#/components/schemas/usersDocument')
   })
 
   it('me response references the document schema', async () => {
     const spec = await generateSpec(authPayload, {})
     const meOp = spec.paths?.['/api/users/me']?.get
-    const userRef = (meOp?.responses?.['200'] as any)?.content?.['application/json']?.schema?.properties?.user?.$ref
+    const userRef = (meOp?.responses?.['200'] as any)?.content?.['application/json']?.schema
+      ?.properties?.user?.$ref
     expect(userRef).toBe('#/components/schemas/usersDocument')
   })
 
@@ -519,15 +528,17 @@ describe('auth collection — non-auth collection has no auth endpoints', () => 
 
 describe('auth collection — endpoints() filter', () => {
   it('endpoints(login, me) produces only those two auth paths', async () => {
-    const filteredPayload = await makePayload(makeConfig({
-      collections: [
-        withSpec(
-          { slug: 'members', auth: true, fields: [] },
-          { endpoints: endpointFilter('login', 'me') },
-        ),
-      ],
-      globals: [],
-    }))
+    const filteredPayload = await makePayload(
+      makeConfig({
+        collections: [
+          withSpec(
+            { slug: 'members', auth: true, fields: [] },
+            { endpoints: endpointFilter('login', 'me') },
+          ),
+        ],
+        globals: [],
+      }),
+    )
     const spec = await generateSpec(filteredPayload, {})
     expect(spec.paths).toHaveProperty('/api/members/login')
     expect(spec.paths).toHaveProperty('/api/members/me')
@@ -542,15 +553,17 @@ describe('auth collection — endpoints() filter', () => {
 
 describe('auth collection — excludingEndpoints() filter', () => {
   it('excludingEndpoints(forgotPassword, resetPassword) removes those two', async () => {
-    const filteredPayload = await makePayload(makeConfig({
-      collections: [
-        withSpec(
-          { slug: 'admins', auth: true, fields: [] },
-          { endpoints: excludingEndpoints('forgotPassword', 'resetPassword') },
-        ),
-      ],
-      globals: [],
-    }))
+    const filteredPayload = await makePayload(
+      makeConfig({
+        collections: [
+          withSpec(
+            { slug: 'admins', auth: true, fields: [] },
+            { endpoints: excludingEndpoints('forgotPassword', 'resetPassword') },
+          ),
+        ],
+        globals: [],
+      }),
+    )
     const spec = await generateSpec(filteredPayload, {})
     expect(spec.paths).not.toHaveProperty('/api/admins/forgot-password')
     expect(spec.paths).not.toHaveProperty('/api/admins/reset-password')
@@ -567,21 +580,23 @@ describe('auth collection — excludingEndpoints() filter', () => {
 let uploadPayload: Awaited<ReturnType<typeof makePayload>>
 
 beforeAll(async () => {
-  uploadPayload = await makePayload(makeConfig({
-    collections: [
-      withSpec({
-        slug: 'media',
-        upload: true,
-        fields: [],
-        labels: { singular: 'Media item', plural: 'Media' },
-      }),
-      withSpec({
-        slug: 'articles',
-        fields: [{ name: 'title', type: 'text' }],
-      }),
-    ],
-    globals: [],
-  }))
+  uploadPayload = await makePayload(
+    makeConfig({
+      collections: [
+        withSpec({
+          slug: 'media',
+          upload: true,
+          fields: [],
+          labels: { singular: 'Media item', plural: 'Media' },
+        }),
+        withSpec({
+          slug: 'articles',
+          fields: [{ name: 'title', type: 'text' }],
+        }),
+      ],
+      globals: [],
+    }),
+  )
 }, 30_000)
 
 describe('upload collection — default (no filter)', () => {
@@ -612,7 +627,8 @@ describe('upload collection — default (no filter)', () => {
   it('upload response allOf references the document schema', async () => {
     const spec = await generateSpec(uploadPayload, {})
     const postOp = spec.paths?.['/api/media']?.post
-    const ref = (postOp?.responses?.['201'] as any)?.content?.['application/json']?.schema?.allOf?.[0]?.$ref
+    const ref = (postOp?.responses?.['201'] as any)?.content?.['application/json']?.schema
+      ?.allOf?.[0]?.$ref
     expect(ref).toBe('#/components/schemas/mediaDocument')
   })
 
@@ -625,15 +641,17 @@ describe('upload collection — default (no filter)', () => {
 
 describe('upload collection — excludingEndpoints filter', () => {
   it('excludingEndpoints(upload) removes the upload endpoint', async () => {
-    const filteredPayload = await makePayload(makeConfig({
-      collections: [
-        withSpec(
-          { slug: 'files', upload: true, fields: [] },
-          { endpoints: excludingEndpoints('upload') },
-        ),
-      ],
-      globals: [],
-    }))
+    const filteredPayload = await makePayload(
+      makeConfig({
+        collections: [
+          withSpec(
+            { slug: 'files', upload: true, fields: [] },
+            { endpoints: excludingEndpoints('upload') },
+          ),
+        ],
+        globals: [],
+      }),
+    )
     const spec = await generateSpec(filteredPayload, {})
     const collPath = spec.paths?.['/api/files']
     expect(collPath?.post).toBeUndefined()
@@ -642,15 +660,17 @@ describe('upload collection — excludingEndpoints filter', () => {
 
 describe('upload collection — endpoints() filter', () => {
   it('endpoints(upload) includes only the upload endpoint', async () => {
-    const filteredPayload = await makePayload(makeConfig({
-      collections: [
-        withSpec(
-          { slug: 'images', upload: true, fields: [] },
-          { endpoints: endpointFilter('upload') },
-        ),
-      ],
-      globals: [],
-    }))
+    const filteredPayload = await makePayload(
+      makeConfig({
+        collections: [
+          withSpec(
+            { slug: 'images', upload: true, fields: [] },
+            { endpoints: endpointFilter('upload') },
+          ),
+        ],
+        globals: [],
+      }),
+    )
     const spec = await generateSpec(filteredPayload, {})
     const collPath = spec.paths?.['/api/images']
     expect(collPath?.post).toBeDefined()

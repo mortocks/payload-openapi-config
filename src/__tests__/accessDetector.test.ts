@@ -15,7 +15,11 @@ describe('isPublic', () => {
   })
 
   it('returns false for an access function that throws', async () => {
-    expect(await isPublic(() => { throw new Error('denied') })).toBe(false)
+    expect(
+      await isPublic(() => {
+        throw new Error('denied')
+      }),
+    ).toBe(false)
   })
 
   it('returns false for an access function that returns a query constraint object', async () => {
@@ -35,6 +39,10 @@ describe('isPublic', () => {
   })
 
   it('handles async access functions that throw', async () => {
-    expect(await isPublic(async () => { throw new Error('denied') })).toBe(false)
+    expect(
+      await isPublic(async () => {
+        throw new Error('denied')
+      }),
+    ).toBe(false)
   })
 })

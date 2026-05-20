@@ -69,7 +69,10 @@ describe('publicOnly', () => {
   it('list and findById share the read access function — checked once', async () => {
     let callCount = 0
     const collection = makeCollection({
-      read: () => { callCount++; return true },
+      read: () => {
+        callCount++
+        return true
+      },
     })
     const result = await apply(publicOnly(), collection)
     expectReadPublic(result)
@@ -161,12 +164,27 @@ describe('excludingEndpoints (auth collection)', () => {
   it('includes all CRUD + auth endpoints when nothing excluded', async () => {
     const result = await excludingEndpoints()({ collection: makeAuthCollection() as any })
     expect(result).toEqual(
-      new Set(['list', 'findById', 'create', 'update', 'delete', 'login', 'logout', 'me', 'refreshToken', 'forgotPassword', 'resetPassword']),
+      new Set([
+        'list',
+        'findById',
+        'create',
+        'update',
+        'delete',
+        'login',
+        'logout',
+        'me',
+        'refreshToken',
+        'forgotPassword',
+        'resetPassword',
+      ]),
     )
   })
 
   it('excludes specified auth endpoint names', async () => {
-    const result = await excludingEndpoints('forgotPassword', 'resetPassword')({ collection: makeAuthCollection() as any })
+    const result = await excludingEndpoints(
+      'forgotPassword',
+      'resetPassword',
+    )({ collection: makeAuthCollection() as any })
     expect(result.has('forgotPassword')).toBe(false)
     expect(result.has('resetPassword')).toBe(false)
     expect(result.has('login')).toBe(true)
@@ -174,7 +192,9 @@ describe('excludingEndpoints (auth collection)', () => {
   })
 
   it('CRUD-only collection excludes auth names from the base set', async () => {
-    const result = await excludingEndpoints('forgotPassword')({ collection: makeCollection() as any })
+    const result = await excludingEndpoints('forgotPassword')({
+      collection: makeCollection() as any,
+    })
     expect(result).toEqual(new Set(['list', 'findById', 'create', 'update', 'delete']))
   })
 })

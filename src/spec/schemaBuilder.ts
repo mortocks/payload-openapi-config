@@ -28,15 +28,12 @@ export interface GlobalSchemas {
 
 const WRITE_EXCLUDE = new Set(['id', 'createdAt', 'updatedAt'])
 
-export function resolveLabel(
-  label: LabelFunction | StaticLabel | undefined,
-  slug: string,
-): string {
+export function resolveLabel(label: LabelFunction | StaticLabel | undefined, slug: string): string {
   if (!label) return slug
   if (typeof label === 'string') return label
   if (typeof label === 'function') return slug
   // Record<string, string> i18n map
-  return (label as Record<string, string>)['en'] ?? slug
+  return label['en'] ?? slug
 }
 
 function isHidden(field: FlattenedField): boolean {
@@ -45,7 +42,7 @@ function isHidden(field: FlattenedField): boolean {
 
 function prepareBlock(block: Record<string, unknown>): Record<string, unknown> {
   // Single allocation: strip interfaceName then mutate the fresh copy to update flattenedFields.
-  const { interfaceName: _, ...result } = block
+  const { interfaceName: _interfaceName, ...result } = block
   result['flattenedFields'] = prepareFields(block['flattenedFields'] as FlattenedField[])
   return result
 }
@@ -55,40 +52,37 @@ function prepareBlock(block: Record<string, unknown>): Record<string, unknown> {
  * removes fields with `hidden: true`. Processes nested fields recursively.
  */
 export function prepareFields(fields: FlattenedField[]): FlattenedField[] {
-  return fields.filter((f) => !isHidden(f)).map((field) => {
-    switch (field.type) {
-      case 'array':
-      case 'group': {
-        const { interfaceName: _, ...result } = field as typeof field & { interfaceName?: string }
-        ;(result as typeof field).flattenedFields = prepareFields(field.flattenedFields)
-        return result as FlattenedField
-      }
-      case 'blocks': {
-        const f = field as typeof field & {
-          blocks: Record<string, unknown>[]
-          blockReferences?: (string | Record<string, unknown>)[]
+  return fields
+    .filter((f) => !isHidden(f))
+    .map((field) => {
+      switch (field.type) {
+        case 'array':
+        case 'group': {
+          const { interfaceName: _interfaceName, ...result } = field
+          result.flattenedFields = prepareFields(field.flattenedFields)
+          return result
         }
-        return {
-          ...f,
-          blocks: f.blocks.map(prepareBlock),
-          blockReferences: f.blockReferences?.map((ref) =>
-            typeof ref === 'string' ? ref : prepareBlock(ref),
-          ),
-        } as unknown as FlattenedField
+        case 'blocks': {
+          return {
+            ...field,
+            blocks: field.blocks.map(prepareBlock),
+            blockReferences: field.blockReferences?.map((ref) =>
+              typeof ref === 'string' ? ref : prepareBlock(ref),
+            ),
+          } as unknown as FlattenedField
+        }
+        case 'tab': {
+          return { ...field, flattenedFields: prepareFields(field.flattenedFields) }
+        }
+        case 'select':
+        case 'radio': {
+          const { interfaceName: _interfaceName, ...rest } = field
+          return rest
+        }
+        default:
+          return field
       }
-      case 'tab': {
-        const f = field as typeof field & { flattenedFields: FlattenedField[] }
-        return { ...f, flattenedFields: prepareFields(f.flattenedFields) } as FlattenedField
-      }
-      case 'select':
-      case 'radio': {
-        const { interfaceName: _, ...rest } = field as typeof field & { interfaceName?: string }
-        return rest as FlattenedField
-      }
-      default:
-        return field
-    }
-  })
+    })
 }
 
 function buildWriteProperties(
@@ -100,15 +94,13 @@ function buildWriteProperties(
 
   // Pre-build a name → field map so the inner lookup is O(1) instead of O(n).
   const fieldByName = new Map(
-    writeFields
-      .filter(fieldAffectsData)
-      .map((f) => [(f as { name: string }).name, f]),
+    writeFields.filter(fieldAffectsData).map((f) => [(f as { name: string }).name, f]),
   )
 
   for (const [key, val] of Object.entries(base.properties ?? {})) {
     const field = fieldByName.get(key)
     if (field && (field.type === 'relationship' || field.type === 'upload')) {
-      const rel = field as typeof field & { relationTo: string | string[]; hasMany?: boolean }
+      const rel = field
       const target = Array.isArray(rel.relationTo)
         ? rel.relationTo.join(' | ')
         : String(rel.relationTo)
@@ -124,7 +116,7 @@ function buildWriteProperties(
     }
   }
 
-  return { properties, required: (base.required ?? []) as string[] }
+  return { properties, required: base.required ?? [] }
 }
 
 // ── Query filter schema ────────────────────────────────────────────────────
@@ -143,34 +135,61 @@ const numberOrArray: OpenAPIV3_1.SchemaObject = {
 type FieldOperators = Record<string, OpenAPIV3_1.SchemaObject>
 
 const STRING_OPS: FieldOperators = {
-  equals: stringVal, not_equals: stringVal, like: stringVal, contains: stringVal,
-  in: stringOrArray, not_in: stringOrArray, all: stringOrArray, exists: existsOp,
+  equals: stringVal,
+  not_equals: stringVal,
+  like: stringVal,
+  contains: stringVal,
+  in: stringOrArray,
+  not_in: stringOrArray,
+  all: stringOrArray,
+  exists: existsOp,
 }
 const NUMBER_OPS: FieldOperators = {
-  equals: numberVal, not_equals: numberVal,
-  greater_than: numberVal, greater_than_or_equal: numberVal,
-  less_than: numberVal, less_than_or_equal: numberVal,
-  in: numberOrArray, not_in: numberOrArray, all: numberOrArray, exists: existsOp,
+  equals: numberVal,
+  not_equals: numberVal,
+  greater_than: numberVal,
+  greater_than_or_equal: numberVal,
+  less_than: numberVal,
+  less_than_or_equal: numberVal,
+  in: numberOrArray,
+  not_in: numberOrArray,
+  all: numberOrArray,
+  exists: existsOp,
 }
 const DATE_OPS: FieldOperators = {
-  equals: stringVal, not_equals: stringVal,
-  greater_than: stringVal, greater_than_or_equal: stringVal,
-  less_than: stringVal, less_than_or_equal: stringVal,
-  in: stringOrArray, not_in: stringOrArray, exists: existsOp,
+  equals: stringVal,
+  not_equals: stringVal,
+  greater_than: stringVal,
+  greater_than_or_equal: stringVal,
+  less_than: stringVal,
+  less_than_or_equal: stringVal,
+  in: stringOrArray,
+  not_in: stringOrArray,
+  exists: existsOp,
 }
 const BOOL_OPS: FieldOperators = { equals: boolVal, not_equals: boolVal, exists: existsOp }
 const SELECT_OPS: FieldOperators = {
-  equals: stringVal, not_equals: stringVal,
-  in: stringOrArray, not_in: stringOrArray, all: stringOrArray, exists: existsOp,
+  equals: stringVal,
+  not_equals: stringVal,
+  in: stringOrArray,
+  not_in: stringOrArray,
+  all: stringOrArray,
+  exists: existsOp,
 }
 
 const FIELD_OPERATORS: Record<string, FieldOperators | undefined> = {
-  text: STRING_OPS, email: STRING_OPS, textarea: STRING_OPS, code: STRING_OPS, richText: STRING_OPS,
+  text: STRING_OPS,
+  email: STRING_OPS,
+  textarea: STRING_OPS,
+  code: STRING_OPS,
+  richText: STRING_OPS,
   number: NUMBER_OPS,
   date: DATE_OPS,
   checkbox: BOOL_OPS,
-  select: SELECT_OPS, radio: SELECT_OPS,
-  relationship: SELECT_OPS, upload: SELECT_OPS,
+  select: SELECT_OPS,
+  radio: SELECT_OPS,
+  relationship: SELECT_OPS,
+  upload: SELECT_OPS,
 }
 
 function operatorsForField(field: FlattenedField): FieldOperators | null {
@@ -203,7 +222,12 @@ export function buildCollectionSchemas(
 ): CollectionSchemas {
   const preparedFields = prepareFields(entity.flattenedFields)
   const prepared = { ...entity, flattenedFields: preparedFields }
-  const document = entityToJSONSchema(config, prepared, new Map(), 'text') as OpenAPIV3_1.SchemaObject
+  const document = entityToJSONSchema(
+    config,
+    prepared,
+    new Map(),
+    'text',
+  ) as OpenAPIV3_1.SchemaObject
 
   const writeFields = preparedFields.filter(
     (f) => !(fieldAffectsData(f) && WRITE_EXCLUDE.has((f as { name: string }).name)),
@@ -228,7 +252,12 @@ export function buildGlobalSchemas(
 ): GlobalSchemas {
   const preparedFields = prepareFields(entity.flattenedFields)
   const prepared = { ...entity, flattenedFields: preparedFields }
-  const document = entityToJSONSchema(config, prepared, new Map(), 'text') as OpenAPIV3_1.SchemaObject
+  const document = entityToJSONSchema(
+    config,
+    prepared,
+    new Map(),
+    'text',
+  ) as OpenAPIV3_1.SchemaObject
   const documentOrNull: OpenAPIV3_1.SchemaObject = { oneOf: [document, { type: 'null' }] }
 
   const writeFields = preparedFields.filter(
