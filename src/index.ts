@@ -11,6 +11,7 @@ export type {
   PluginOptions,
   CollectionOpenAPIConfig,
   GlobalOpenAPIConfig,
+  CustomEndpointSpec,
   CollectionEndpointName,
   GlobalEndpointName,
   EndpointMap,

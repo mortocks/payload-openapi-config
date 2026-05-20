@@ -6,6 +6,7 @@ import { withGlobalSpec } from '../wrappers/withGlobalSpec.js'
 import { readOnly, endpoints as endpointFilter, excludingEndpoints } from '../filters.js'
 import { generateSpec } from '../spec/specGenerator.js'
 import * as specCache from '../core/cache.js'
+import payloadOpenAPIConfig from '../index.js'
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -23,6 +24,12 @@ function makeConfig(overrides: Record<string, unknown> = {}) {
     db: sqliteAdapter({ client: { url: ':memory:' } }),
     ...overrides,
   }
+}
+
+function getPluginEndpoints(options?: Parameters<typeof payloadOpenAPIConfig>[0]): string[] {
+  const plugin = payloadOpenAPIConfig(options)
+  const result = plugin(makeConfig({ collections: [], globals: [] }) as any)
+  return ((result as any).endpoints ?? []).map((e: any) => e.path)
 }
 
 // ── Shared Payload instance ────────────────────────────────────────────────
@@ -166,6 +173,66 @@ describe('security scheme', () => {
     const updateOp = spec.paths?.['/api/globals/settings']?.post
     expect(updateOp?.security).toEqual([{ jwtAuth: [] }])
   })
+
+  it('protected operation has 401 response', async () => {
+    const spec = await generateSpec(payload, {})
+    const updateOp = spec.paths?.['/api/posts/{id}']?.patch
+    expect((updateOp?.responses as any)?.['401']).toBeDefined()
+    expect((updateOp?.responses as any)?.['401']?.description).toBe('Unauthorized')
+  })
+
+  it('public operation has no 401 response', async () => {
+    const spec = await generateSpec(payload, {})
+    const listOp = spec.paths?.['/api/posts']?.get
+    expect((listOp?.responses as any)?.['401']).toBeUndefined()
+  })
+
+  it('protected global update has 401 response', async () => {
+    const spec = await generateSpec(payload, {})
+    const updateOp = spec.paths?.['/api/globals/settings']?.post
+    expect((updateOp?.responses as any)?.['401']).toBeDefined()
+  })
+
+  it('public global find has no 401 response', async () => {
+    const spec = await generateSpec(payload, {})
+    const findOp = spec.paths?.['/api/globals/settings']?.get
+    expect((findOp?.responses as any)?.['401']).toBeUndefined()
+  })
+})
+
+// ── Error responses ────────────────────────────────────────────────────────
+
+describe('error responses', () => {
+  it('findById has a 404 response', async () => {
+    const spec = await generateSpec(payload, {})
+    const findOp = spec.paths?.['/api/posts/{id}']?.get
+    expect((findOp?.responses as any)?.['404']).toBeDefined()
+    expect((findOp?.responses as any)?.['404']?.description).toBe('Not Found')
+  })
+
+  it('update has a 404 response', async () => {
+    const spec = await generateSpec(payload, {})
+    const updateOp = spec.paths?.['/api/posts/{id}']?.patch
+    expect((updateOp?.responses as any)?.['404']).toBeDefined()
+  })
+
+  it('delete has a 404 response', async () => {
+    const spec = await generateSpec(payload, {})
+    const deleteOp = spec.paths?.['/api/posts/{id}']?.delete
+    expect((deleteOp?.responses as any)?.['404']).toBeDefined()
+  })
+
+  it('list does not have a 404 response', async () => {
+    const spec = await generateSpec(payload, {})
+    const listOp = spec.paths?.['/api/posts']?.get
+    expect((listOp?.responses as any)?.['404']).toBeUndefined()
+  })
+
+  it('create does not have a 404 response', async () => {
+    const spec = await generateSpec(payload, {})
+    const createOp = spec.paths?.['/api/posts']?.post
+    expect((createOp?.responses as any)?.['404']).toBeUndefined()
+  })
 })
 
 // ── Spec override (deep merge) ─────────────────────────────────────────────
@@ -233,6 +300,15 @@ describe('component schemas', () => {
     const spec = await generateSpec(payload, {})
     expect(spec.components?.schemas?.['settingsGlobalDocument']).toBeDefined()
   })
+
+  it('readOnly collection omits create and update body schemas from components', async () => {
+    const spec = await generateSpec(payload, {})
+    // products uses readOnly() — create/update operations excluded, so body schemas should not exist
+    expect(spec.components?.schemas?.['productsCreateBody']).toBeUndefined()
+    expect(spec.components?.schemas?.['productsUpdateBody']).toBeUndefined()
+    // but the document schema is always registered
+    expect(spec.components?.schemas?.['productsDocument']).toBeDefined()
+  })
 })
 
 // ── OpenAPI document structure ─────────────────────────────────────────────
@@ -294,31 +370,16 @@ describe('cache', () => {
 // ── Plugin factory ─────────────────────────────────────────────────────────
 
 describe('plugin factory', () => {
-  it('enabled: false means endpoint is not registered', async () => {
-    const { default: payloadOpenAPIConfig } = await import('../index.js')
-    const plugin = payloadOpenAPIConfig({ enabled: false })
-    const cfg = makeConfig({ collections: [], globals: [] })
-    const result = plugin(cfg as any)
-    const endpointPaths = ((result as any).endpoints ?? []).map((e: any) => e.path)
-    expect(endpointPaths).not.toContain('/openapi.json')
+  it('enabled: false means endpoint is not registered', () => {
+    expect(getPluginEndpoints({ enabled: false })).not.toContain('/openapi.json')
   })
 
-  it('default spec endpoint /openapi.json is registered', async () => {
-    const { default: payloadOpenAPIConfig } = await import('../index.js')
-    const plugin = payloadOpenAPIConfig()
-    const cfg = makeConfig({ collections: [], globals: [] })
-    const result = plugin(cfg as any)
-    const endpointPaths = ((result as any).endpoints ?? []).map((e: any) => e.path)
-    expect(endpointPaths).toContain('/openapi.json')
+  it('default spec endpoint /openapi.json is registered', () => {
+    expect(getPluginEndpoints()).toContain('/openapi.json')
   })
 
-  it('custom specEndpoint is registered', async () => {
-    const { default: payloadOpenAPIConfig } = await import('../index.js')
-    const plugin = payloadOpenAPIConfig({ specEndpoint: '/api-docs.json' })
-    const cfg = makeConfig({ collections: [], globals: [] })
-    const result = plugin(cfg as any)
-    const endpointPaths = ((result as any).endpoints ?? []).map((e: any) => e.path)
-    expect(endpointPaths).toContain('/api-docs.json')
+  it('custom specEndpoint is registered', () => {
+    expect(getPluginEndpoints({ specEndpoint: '/api-docs.json' })).toContain('/api-docs.json')
   })
 })
 

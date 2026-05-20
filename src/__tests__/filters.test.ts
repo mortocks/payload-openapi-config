@@ -9,6 +9,17 @@ async function apply(filter: (args: any) => any, collection = makeCollection()) 
   return filter({ collection })
 }
 
+function expectWriteExcluded(result: any) {
+  expect(result.has('create')).toBe(false)
+  expect(result.has('update')).toBe(false)
+  expect(result.has('delete')).toBe(false)
+}
+
+function expectReadPublic(result: any) {
+  expect(result.has('list')).toBe(true)
+  expect(result.has('findById')).toBe(true)
+}
+
 describe('readOnly', () => {
   it('produces only list and findById', async () => {
     const result = await apply(readOnly())
@@ -17,9 +28,7 @@ describe('readOnly', () => {
 
   it('excludes create, update, and delete', async () => {
     const result = await apply(readOnly())
-    expect(result.has('create')).toBe(false)
-    expect(result.has('update')).toBe(false)
-    expect(result.has('delete')).toBe(false)
+    expectWriteExcluded(result)
   })
 })
 
@@ -53,11 +62,8 @@ describe('publicOnly', () => {
   it('treats missing access function as non-public', async () => {
     const collection = makeCollection({ read: () => true })
     const result = await apply(publicOnly(), collection)
-    expect(result.has('list')).toBe(true)
-    expect(result.has('findById')).toBe(true)
-    expect(result.has('create')).toBe(false)
-    expect(result.has('update')).toBe(false)
-    expect(result.has('delete')).toBe(false)
+    expectReadPublic(result)
+    expectWriteExcluded(result)
   })
 
   it('list and findById share the read access function — checked once', async () => {
@@ -66,8 +72,7 @@ describe('publicOnly', () => {
       read: () => { callCount++; return true },
     })
     const result = await apply(publicOnly(), collection)
-    expect(result.has('list')).toBe(true)
-    expect(result.has('findById')).toBe(true)
+    expectReadPublic(result)
     expect(callCount).toBe(1)
   })
 

@@ -57,11 +57,7 @@ function prepareBlock(block: Record<string, unknown>): Record<string, unknown> {
 export function prepareFields(fields: FlattenedField[]): FlattenedField[] {
   return fields.filter((f) => !isHidden(f)).map((field) => {
     switch (field.type) {
-      case 'array': {
-        const { interfaceName: _, ...result } = field as typeof field & { interfaceName?: string }
-        ;(result as typeof field).flattenedFields = prepareFields(field.flattenedFields)
-        return result as FlattenedField
-      }
+      case 'array':
       case 'group': {
         const { interfaceName: _, ...result } = field as typeof field & { interfaceName?: string }
         ;(result as typeof field).flattenedFields = prepareFields(field.flattenedFields)
@@ -102,8 +98,15 @@ function buildWriteProperties(
   const base = fieldsToJSONSchema({}, writeFields, new Map(), config)
   const properties: Record<string, OpenAPIV3_1.SchemaObject> = {}
 
+  // Pre-build a name → field map so the inner lookup is O(1) instead of O(n).
+  const fieldByName = new Map(
+    writeFields
+      .filter(fieldAffectsData)
+      .map((f) => [(f as { name: string }).name, f]),
+  )
+
   for (const [key, val] of Object.entries(base.properties ?? {})) {
-    const field = writeFields.find((f) => fieldAffectsData(f) && (f as { name: string }).name === key)
+    const field = fieldByName.get(key)
     if (field && (field.type === 'relationship' || field.type === 'upload')) {
       const rel = field as typeof field & { relationTo: string | string[]; hasMany?: boolean }
       const target = Array.isArray(rel.relationTo)
@@ -137,29 +140,41 @@ const numberOrArray: OpenAPIV3_1.SchemaObject = {
   oneOf: [{ type: 'number' }, { type: 'array', items: { type: 'number' } }],
 }
 
-function operatorsForField(field: FlattenedField): Record<string, OpenAPIV3_1.SchemaObject> | null {
-  switch (field.type) {
-    case 'text':
-    case 'email':
-    case 'textarea':
-    case 'code':
-    case 'richText':
-      return { equals: stringVal, not_equals: stringVal, like: stringVal, contains: stringVal, in: stringOrArray, not_in: stringOrArray, all: stringOrArray, exists: existsOp }
-    case 'number':
-      return { equals: numberVal, not_equals: numberVal, greater_than: numberVal, greater_than_or_equal: numberVal, less_than: numberVal, less_than_or_equal: numberVal, in: numberOrArray, not_in: numberOrArray, all: numberOrArray, exists: existsOp }
-    case 'date':
-      return { equals: stringVal, not_equals: stringVal, greater_than: stringVal, greater_than_or_equal: stringVal, less_than: stringVal, less_than_or_equal: stringVal, in: stringOrArray, not_in: stringOrArray, exists: existsOp }
-    case 'checkbox':
-      return { equals: boolVal, not_equals: boolVal, exists: existsOp }
-    case 'select':
-    case 'radio':
-      return { equals: stringVal, not_equals: stringVal, in: stringOrArray, not_in: stringOrArray, all: stringOrArray, exists: existsOp }
-    case 'relationship':
-    case 'upload':
-      return { equals: stringVal, not_equals: stringVal, in: stringOrArray, not_in: stringOrArray, all: stringOrArray, exists: existsOp }
-    default:
-      return null
-  }
+type FieldOperators = Record<string, OpenAPIV3_1.SchemaObject>
+
+const STRING_OPS: FieldOperators = {
+  equals: stringVal, not_equals: stringVal, like: stringVal, contains: stringVal,
+  in: stringOrArray, not_in: stringOrArray, all: stringOrArray, exists: existsOp,
+}
+const NUMBER_OPS: FieldOperators = {
+  equals: numberVal, not_equals: numberVal,
+  greater_than: numberVal, greater_than_or_equal: numberVal,
+  less_than: numberVal, less_than_or_equal: numberVal,
+  in: numberOrArray, not_in: numberOrArray, all: numberOrArray, exists: existsOp,
+}
+const DATE_OPS: FieldOperators = {
+  equals: stringVal, not_equals: stringVal,
+  greater_than: stringVal, greater_than_or_equal: stringVal,
+  less_than: stringVal, less_than_or_equal: stringVal,
+  in: stringOrArray, not_in: stringOrArray, exists: existsOp,
+}
+const BOOL_OPS: FieldOperators = { equals: boolVal, not_equals: boolVal, exists: existsOp }
+const SELECT_OPS: FieldOperators = {
+  equals: stringVal, not_equals: stringVal,
+  in: stringOrArray, not_in: stringOrArray, all: stringOrArray, exists: existsOp,
+}
+
+const FIELD_OPERATORS: Record<string, FieldOperators | undefined> = {
+  text: STRING_OPS, email: STRING_OPS, textarea: STRING_OPS, code: STRING_OPS, richText: STRING_OPS,
+  number: NUMBER_OPS,
+  date: DATE_OPS,
+  checkbox: BOOL_OPS,
+  select: SELECT_OPS, radio: SELECT_OPS,
+  relationship: SELECT_OPS, upload: SELECT_OPS,
+}
+
+function operatorsForField(field: FlattenedField): FieldOperators | null {
+  return FIELD_OPERATORS[field.type] ?? null
 }
 
 function buildQueryFilterSchema(fields: FlattenedField[]): OpenAPIV3_1.SchemaObject {

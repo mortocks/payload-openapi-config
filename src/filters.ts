@@ -2,8 +2,6 @@ import type { CollectionEndpointName, EndpointFilter, HttpMethod } from './types
 import { isPublic } from './core/accessDetector.js'
 import { ALL_CRUD_ENDPOINTS, ALL_AUTH_ENDPOINTS } from './spec/operations.js'
 
-const ALL_UPLOAD_ENDPOINTS: CollectionEndpointName[] = ['upload']
-
 const ENDPOINT_METHOD: Partial<Record<CollectionEndpointName, HttpMethod>> = {
   list: 'GET',
   findById: 'GET',
@@ -60,12 +58,18 @@ export function excludingEndpoints(...names: CollectionEndpointName[]): Endpoint
     const all: CollectionEndpointName[] = collection.auth
       ? [...crudBase, ...ALL_AUTH_ENDPOINTS]
       : [...crudBase]
-    if (collection.upload) all.push(...ALL_UPLOAD_ENDPOINTS)
+    if (collection.upload) all.push('upload')
     return new Set(all.filter((n) => !excluded.has(n)))
   }
 }
 
-/** Exposes only CRUD endpoints that map to the given HTTP methods. */
+/**
+ * Exposes only CRUD endpoints that map to the given HTTP methods.
+ *
+ * Note: this helper covers CRUD operations only (`list`, `findById`, `create`,
+ * `update`, `delete`). Auth endpoints (`login`, `me`, etc.) and upload endpoints
+ * are not included regardless of which methods are specified.
+ */
 export function operations(methods: HttpMethod[]): EndpointFilter {
   const methodSet = new Set(methods)
   const result = new Set(
