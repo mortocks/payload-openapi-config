@@ -68,7 +68,7 @@ A set of pure, exported functions that return an `EndpointFilter` value:
 Each helper returns a value that is also what the raw function form of `endpoints` accepts, so helpers and custom functions are interchangeable.
 
 **Access detector**
-An internal utility that determines whether a given Payload access function permits unauthenticated access. Calls the access function with a `Proxy`-based fake `AccessArgs` object that throws if `req` is accessed, interpreting that throw as "requires auth". This utility is used both by `publicOnly()` and by the automatic security scheme assignment in the spec generator. Must be written from scratch (not copied from `payload-oapi`).
+An internal utility that determines whether a given Payload access function permits unauthenticated access. Calls the access function with a `Proxy`-based fake `AccessArgs` object that throws if `req` is accessed, interpreting that throw as "requires auth". This utility is used both by `publicOnly()` and by the automatic security scheme assignment in the spec generator.
 
 **Schema builder**
 An internal module that wraps Payload's `entityToJSONSchema` utility to produce OpenAPI 3.1 schema objects for collections and globals. Responsible for: generating document schemas, request body schemas (POST and PATCH variants), query operation schemas (filter parameters), and handling the `interfaceName` stripping workaround. Handles auth collection extra fields and upload collection `filename`/`mimeType`/`filesize` fields.
@@ -99,7 +99,6 @@ The default export. Accepts plugin options (`info`, `specEndpoint`, `enabled`, `
 - **OpenAPI 3.1 only.** No 3.0 support. Simplifies schema generation (proper JSON Schema alignment, no `nullable` workaround).
 - **No bundled UI.** The plugin serves only the JSON spec. UI (Scalar, Redoc, etc.) is the consumer's responsibility.
 - **No OAuth2 password flow endpoint.** No bundled UI means no need for an in-browser auth helper endpoint.
-- **All implementations written from scratch.** The MIT-licensed `payload-oapi` plugin is used for reference and inspiration only; no code is copied.
 
 ## Testing Decisions
 
@@ -132,6 +131,6 @@ Good tests verify external behaviour through the module's public interface and m
 - The plugin is being developed locally first and will be published to npm as a public package once the API stabilises. The package structure should be npm-ready from day one (peer deps declared, clean exports).
 - `payload` and `openapi-types` should be peer dependencies, not bundled.
 - The `isOpenToPublic` access-detection proxy pattern is the trickiest implementation detail — it calls Payload access functions with a fake `AccessArgs` where accessing `req` throws, and interprets the throw as "requires authentication". This needs careful handling for async access functions.
-- Payload's `entityToJSONSchema` is part of Payload itself (not the `payload-oapi` plugin) and can be used directly.
+- Payload's `entityToJSONSchema` is part of Payload itself
 - The `interfaceName` stripping workaround (needed because `entityToJSONSchema` adds a reference to a non-existing schema when `interfaceName` is set) must be reimplemented independently.
 - Label internationalisation: Payload collection and global labels can be strings, functions, or `Record<string, string>` (i18n map). The naming utilities must handle all three cases; falling back to `slug` for the function form is acceptable.

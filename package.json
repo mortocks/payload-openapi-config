@@ -24,6 +24,7 @@
     "payload": "^3.0.0"
   },
   "devDependencies": {
+    "@payloadcms/db-sqlite": "^3.0.0",
     "@types/node": "^20.0.0",
     "openapi-types": "^12.0.0",
     "payload": "^3.0.0",

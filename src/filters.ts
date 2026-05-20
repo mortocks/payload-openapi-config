@@ -1,24 +1,78 @@
-import type { HttpMethod } from './types.js'
+import type { CollectionEndpointName, EndpointFilter, HttpMethod } from './types.js'
+import { isPublic } from './core/accessDetector.js'
+import { ALL_CRUD_ENDPOINTS, ALL_AUTH_ENDPOINTS } from './spec/operations.js'
 
-// All filter helpers return EndpointFilter values. The concrete type is
-// tightened in task 04; these stubs satisfy the public export surface.
+const ALL_UPLOAD_ENDPOINTS: CollectionEndpointName[] = ['upload']
 
-export function readOnly(): unknown {
-  return { type: 'readonly' } as const
+const ENDPOINT_METHOD: Partial<Record<CollectionEndpointName, HttpMethod>> = {
+  list: 'GET',
+  findById: 'GET',
+  create: 'POST',
+  update: 'PATCH',
+  delete: 'DELETE',
 }
 
-export function publicOnly(): unknown {
-  return { type: 'public' } as const
+/** Exposes only read operations (`list` and `findById`). */
+export function readOnly(): EndpointFilter {
+  return () => new Set(['list', 'findById'])
 }
 
-export function endpoints(...names: string[]): unknown {
-  return { type: 'include', names } as const
+/**
+ * Exposes only endpoints whose Payload access function returns `true` without
+ * inspecting `req` — i.e. genuinely unauthenticated-accessible endpoints.
+ */
+export function publicOnly(): EndpointFilter {
+  return async ({ collection }) => {
+    // list and findById share the same access function — check it once
+    const readPub = collection.access?.read ? await isPublic(collection.access.read) : false
+    const writeChecks = await Promise.all(
+      (['create', 'update', 'delete'] as const).map(async (name) => {
+        const fn = collection.access?.[name]
+        return [name, fn ? await isPublic(fn) : false] as const
+      }),
+    )
+    const result = new Set<CollectionEndpointName>()
+    if (readPub) {
+      result.add('list')
+      result.add('findById')
+    }
+    for (const [name, pub] of writeChecks) {
+      if (pub) result.add(name)
+    }
+    return result
+  }
 }
 
-export function excludingEndpoints(...names: string[]): unknown {
-  return { type: 'exclude', names } as const
+/** Exposes exactly the named endpoints. */
+export function endpoints(...names: CollectionEndpointName[]): EndpointFilter {
+  const result = new Set(names)
+  return () => result
 }
 
-export function operations(methods: HttpMethod[]): unknown {
-  return { type: 'methods', methods } as const
+/** Exposes all available endpoints except the ones named. */
+export function excludingEndpoints(...names: CollectionEndpointName[]): EndpointFilter {
+  const excluded = new Set(names)
+  return ({ collection }) => {
+    // Upload collections replace 'create' (JSON body) with 'upload' (multipart/form-data).
+    const crudBase = collection.upload
+      ? ALL_CRUD_ENDPOINTS.filter((n) => n !== 'create')
+      : ALL_CRUD_ENDPOINTS
+    const all: CollectionEndpointName[] = collection.auth
+      ? [...crudBase, ...ALL_AUTH_ENDPOINTS]
+      : [...crudBase]
+    if (collection.upload) all.push(...ALL_UPLOAD_ENDPOINTS)
+    return new Set(all.filter((n) => !excluded.has(n)))
+  }
+}
+
+/** Exposes only CRUD endpoints that map to the given HTTP methods. */
+export function operations(methods: HttpMethod[]): EndpointFilter {
+  const methodSet = new Set(methods)
+  const result = new Set(
+    ALL_CRUD_ENDPOINTS.filter((name) => {
+      const method = ENDPOINT_METHOD[name]
+      return method !== undefined && methodSet.has(method)
+    }),
+  )
+  return () => result
 }
